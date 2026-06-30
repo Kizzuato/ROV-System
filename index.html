@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROV Ground Control Station - Minimalist</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ── MODERN & MINIMALIST DESIGN SYSTEM ── */
+  :root {
+    --bg: #090b11;
+    --panel: #111420;
+    --border: #1e2538;
+    --blue: #00aaff;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #f43f5e;
+    --text-main: #f8fafc;
+    --text-muted: #64748b;
+  }
+
+  body.light-theme {
+    --bg: #eef3f8;
+    --panel: #ffffff;
+    --border: #ccd6e3;
+    --blue: #0077b6;
+    --green: #0f8a5f;
+    --amber: #b77900;
+    --red: #d92d48;
+    --text-main: #111827;
+    --text-muted: #5b6678;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text-main);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden; /* Tetap menahan scroll utama browser jika resolusi pas */
+    padding: 16px;
+    gap: 12px;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+
+  /* Jika layar terlalu kecil / resolusi rendah di 100%, izinkan scrolling halaman agar tidak terpotong */
+  @media (max-height: 800px) {
+    body {
+      overflow-y: auto;
+      height: auto;
+      min-height: 100vh;
+    }
+    #main-content {
+      height: 750px; /* Batas tinggi aman agar layout grid tetap proporsional */
+    }
+  }
+
+  /* ── HEADER / TOP BAR ── */
+  #top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  #top-bar .team-info {
+    display: flex;
+    flex-direction: column;
+    
+  }
+
+  #top-bar .team-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-main);
+    letter-spacing: 0.5px;
+  }
+
+  #top-bar .uni-name {
+    font-size: 14px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  #top-bar .title-center {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue);
+    letter-spacing: 2px;
+    text-align: center;
+  }
+
+  #top-bar .title-center span {
+    display: block;
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    margin-top: 2px;
+    font-weight: 400;
+  }
+
+  #clock {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text-main);
+    text-align: right;
+  }
+
+  #date-display {
+    font-size: 14px;
+    color: var(--text-muted);
+    text-align: right;
+    margin-top: 2px;
+  }
+
+  /* ── DASHBOARD GRID LAYOUT (RESPONSIVE FLEX) ── */
+  #main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    flex: 1;      /* Membagi space tinggi secara adil antara row 1 dan row 2 */
+    min-height: 0; /* Mencegah flex item meluap melebihi kapasitas layar */
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease, background 0.25s ease;
+    transform-origin: center;
+  }
+
+  .panel.full-view {
+    position: fixed;
+    inset: 16px;
+    z-index: 1000;
+    transform: scale(1);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+    border-color: rgba(0, 170, 255, 0.55);
+    animation: panelExpand 0.28s ease;
+  }
+
+  body.full-view-active .panel:not(.full-view) {
+    pointer-events: none;
+  }
+
+  body.full-view-active::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: rgba(3, 5, 10, 0.72);
+    backdrop-filter: blur(2px);
+  }
+
+  @keyframes panelExpand {
+    from { opacity: 0.72; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .panel-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .panel-header .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+
+  .panel-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .panel-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-expand-btn {
+    width: 24px;
+    height: 24px;
+    display: inline-grid;
+    place-items: center;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .panel-expand-btn:hover {
+    color: var(--blue);
+    border-color: var(--border);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .panel-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ── CAMERA PANELS ── */
+  .cam-panel .panel-body {
+    background: #000;
+  }
+
+  body.light-theme .cam-panel .panel-body {
+    background: #dce7f1;
+  }
+
+  .cam-feed-bg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+  }
+
+  .cam-feed-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(rgba(0, 170, 255, 0.04) 50%, rgba(0, 0, 0, 0.04) 50%),
+      radial-gradient(circle at center, transparent 0 42%, rgba(0, 0, 0, 0.24) 100%);
+    background-size: 100% 4px, 100% 100%;
+    pointer-events: none;
+  }
+
+  .cam-feed-bg.pool-1 { background-image: url('./kolam1.png'); }
+  .cam-feed-bg.pool-2 { background-image: url('./kolam2.png'); }
+
+  .cam-reticle {
+    width: 50px; height: 50px;
+    border: 1px dashed rgba(0, 170, 255, 0.25);
+    border-radius: 50%;
+    position: relative;
+  }
+
+  .cam-crosshair {
+    position: absolute;
+    width: 100%; height: 1px;
+    top: 50%; background: rgba(0, 170, 255, 0.15);
+  }
+
+  .cam-crosshair-v {
+    position: absolute;
+    height: 100%; width: 1px;
+    left: 50%; background: rgba(0, 170, 255, 0.15);
+  }
+
+  .cam-label-overlay {
+    position: absolute;
+    bottom: 10px; left: 14px;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--green);
+  }
+
+  .cam-rec {
+    position: absolute;
+    top: 10px; right: 14px;
+    display: flex; align-items: center; gap: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--red);
+  }
+
+  .cam-rec-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--red);
+    animation: blink 1s linear infinite;
+  }
+
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .cam-timestamp {
+    position: absolute;
+    top: 10px; left: 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--amber);
+  }
+
+  .cam-timeline {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 30px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid rgba(0, 170, 255, 0.18);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.38);
+    backdrop-filter: blur(3px);
+  }
+
+  body.light-theme .cam-timeline {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(0, 119, 182, 0.24);
+  }
+
+  .cam-play-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 170, 255, 0.42);
+    background: rgba(0, 170, 255, 0.12);
+    color: var(--blue);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .cam-slider {
+    width: 100%;
+    accent-color: var(--blue);
+    cursor: pointer;
+  }
+
+  .cam-timecode {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text-main);
+    min-width: 72px;
+    text-align: right;
+  }
+
+  /* ── QR DETECTOR PANEL ── */
+  .qr-panel .panel-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .qr-side-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 36px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .qr-valid-badge {
+    padding: 4px 12px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+
+  .qr-valid-badge.valid {
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid var(--green);
+    color: var(--green);
+  }
+
+  .qr-valid-badge.invalid {
+    background: rgba(244, 63, 94, 0.1);
+    border: 1px solid var(--red);
+    color: var(--red);
+  }
+
+  .qr-anim-box {
+    width: 50px; height: 50px;
+    border: 1px solid var(--border);
+    position: relative;
+    border-radius: 4px;
+    background: rgba(0,0,0,0.1);
+  }
+
+  .qr-inner-grid {
+    position: absolute;
+    inset: 4px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(5, 1fr);
+    gap: 2px;
+    opacity: 0.4;
+  }
+
+  .qr-cell { background: var(--blue); border-radius: 1px; }
+
+  .qr-info-row {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .qr-info-row span { color: var(--text-main); font-family: 'JetBrains Mono', monospace; }
+
+  /* ── ALTITUDE PANEL ── */
+  .alt-panel .panel-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 12px;
+  }
+
+  .alt-gauge-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+    justify-content: center;
+  }
+
+  .alt-gauge-track {
+    width: 16px;
+    height: 110px;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .alt-gauge-fill {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    transition: height 0.4s ease, background 0.4s ease;
+  }
+
+  .alt-gauge-labels {
+    height: 110px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--text-muted);
+  }
+
+  .alt-readout {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .alt-label {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  .alt-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .alt-unit {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .alt-danger {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--red);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  /* ── TRAJECTORY MAP PANEL ── */
+  .traj-panel .panel-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    background: rgba(0, 0, 0, 0.1);
+  }
+
+  #traj-canvas {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    width: 100%;
+    height: 100%;
+  }
+
+  .traj-panel-footer {
+    border-top: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  /* ── ROV SCHEMATIC VIEW ── */
+  .rov-panel .panel-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+  }
+
+  .rov-svg-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #rov-svg {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  /* ── FOOTER BAR SYSTEM ── */
+  #footer {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap; /* Menghindari pecah jika layar sangat sempit */
+  }
+
+  .footer-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .footer-label {
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 500;
+  }
+
+  .status-badge {
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .badge-manual {
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid var(--amber);
+    color: var(--amber);
+  }
+
+  .badge-auto {
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid var(--green);
+    color: var(--green);
+  }
+
+  .mode-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 8px 3px 4px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .mode-toggle:hover {
+    border-color: var(--text-muted);
+  }
+
+  .mode-switch {
+    width: 34px;
+    height: 18px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.2);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    position: relative;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .mode-switch::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    left: 2px;
+    top: 2px;
+    border-radius: 50%;
+    background: var(--amber);
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+
+  .mode-toggle.auto .mode-switch {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(16, 185, 129, 0.55);
+  }
+
+  .mode-toggle.auto .mode-switch::after {
+    transform: translateX(16px);
+    background: var(--green);
+  }
+
+  .mode-text {
+    min-width: 78px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--amber);
+  }
+
+  .mode-toggle.auto .mode-text {
+    color: var(--green);
+  }
+
+  .conn-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+  }
+
+  .conn-dot.connected { background: var(--green); }
+  .conn-dot.disconnected { background: var(--red); animation: blink 0.5s linear infinite; }
+
+  .sensor-badge {
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 500;
+    border: 1px solid transparent;
+  }
+
+  .sensor-ok { background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.2); color: var(--green); }
+  .sensor-err { background: rgba(244, 63, 94, 0.08); border-color: rgba(244, 63, 94, 0.2); color: var(--red); }
+
+  .rec-indicator {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 10px;
+    font-weight: 500;
+  }
+
+  .rec-dot { width: 5px; height: 5px; border-radius: 50%; }
+  .rec-dot.active { background: var(--red); animation: blink 0.6s linear infinite; }
+  .rec-dot.inactive { background: var(--text-muted); }
+
+  .action-btn {
+    padding: 4px 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s;
+  }
+
+  .action-btn:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: var(--text-muted);
+  }
+
+  .action-btn.active {
+    background: rgba(244, 63, 94, 0.1);
+    border-color: var(--red);
+    color: var(--red);
+  }
+
+  .emergency-btn {
+    border-color: rgba(244, 63, 94, 0.42);
+    color: var(--red);
+    font-weight: 700;
+  }
+
+  .emergency-btn.active {
+    background: var(--red);
+    border-color: var(--red);
+    color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18);
+    animation: emergencyPulse 0.9s ease-in-out infinite;
+  }
+
+  body.emergency-active .panel {
+    border-color: rgba(244, 63, 94, 0.42);
+  }
+
+  @keyframes emergencyPulse {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.15); }
+    50% { box-shadow: 0 0 0 5px rgba(244, 63, 94, 0.28); }
+  }
+
+  .theme-toggle {
+    min-width: 92px;
+  }
+
+  body.light-theme .theme-toggle {
+    background: rgba(0, 119, 182, 0.1);
+    border-color: rgba(0, 119, 182, 0.45);
+    color: var(--blue);
+  }
+
+  .footer-divider {
+    width: 1px;
+    height: 16px;
+    background: var(--border);
+  }
+
+  .team-logo {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+  }
+
+  .team-logo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .team-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .result-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(3, 5, 10, 0.72);
+    backdrop-filter: blur(3px);
+  }
+
+  .result-modal.open {
+    display: flex;
+  }
+
+  .result-dialog {
+    width: min(760px, 94vw);
+    max-height: min(720px, 88vh);
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .result-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--blue);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+
+  .result-close {
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-main);
+    cursor: pointer;
+  }
+
+  .result-body {
+    padding: 14px;
+    overflow: auto;
+  }
+
+  .result-preview-img {
+    width: 100%;
+    max-height: 430px;
+    object-fit: contain;
+    background: #000;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  .result-summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .result-stat {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    background: rgba(255,255,255,0.03);
+  }
+
+  .result-stat label {
+    display: block;
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .result-stat span {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--text-main);
+  }
+
+  .result-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+  }
+
+  .result-table th,
+  .result-table td {
+    border-bottom: 1px solid var(--border);
+    padding: 6px;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .result-table th {
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  #rov-3d{
+  width:100%;
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  perspective:900px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(0, 170, 255, 0.11), transparent 42%),
+    linear-gradient(180deg, rgba(255,255,255,0.025), transparent 45%);
+  overflow:hidden;
+}
+
+  .rov-scene {
+    position: relative;
+    width: min(78%, 420px);
+    aspect-ratio: 1.55;
+    transform-style: preserve-3d;
+  }
+
+  .rov-shadow {
+    position: absolute;
+    left: 18%; right: 18%; bottom: 5%;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.36);
+    filter: blur(8px);
+  }
+
+  body.light-theme .rov-shadow {
+    background: rgba(71, 85, 105, 0.26);
+  }
+
+  .rov-grid-plane {
+    position: absolute;
+    inset: 12% 4% 6%;
+    transform: rotateX(72deg) translateZ(-72px);
+    transform-style: preserve-3d;
+    border: 1px solid rgba(30, 37, 56, 0.75);
+    background-image:
+      linear-gradient(rgba(30,37,56,0.45) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30,37,56,0.45) 1px, transparent 1px);
+    background-size: 26px 26px;
+    opacity: 0.75;
+  }
+
+  .rov-model {
+    position: absolute;
+    left: 50%; top: 46%;
+    width: 230px;
+    height: 138px;
+    transform-style: preserve-3d;
+    transform: translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+    transition: transform 0.12s linear;
+  }
+
+  .rov-body-3d {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 150px;
+    height: 72px;
+    transform: translate(-50%, -50%) translateZ(22px);
+    border: 1px solid rgba(0, 170, 255, 0.42);
+    border-radius: 8px;
+    background: linear-gradient(135deg, #192235 0%, #0e1320 58%, #080b12 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 18px 34px rgba(0,0,0,0.36);
+  }
+
+  body.light-theme .rov-body-3d {
+    background: linear-gradient(135deg, #ffffff 0%, #dce8f5 58%, #b6c7db 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.75), 0 18px 34px rgba(71,85,105,0.24);
+  }
+
+  .rov-body-3d::before {
+    content: "";
+    position: absolute;
+    left: 10px; right: 10px; top: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(0,170,255,0.12), rgba(16,185,129,0.22));
+  }
+
+  .rov-nose-3d {
+    position: absolute;
+    right: 21px; top: 50%;
+    width: 42px; height: 44px;
+    transform: translateY(-50%) translateZ(34px);
+    border-radius: 6px;
+    border: 1px solid rgba(0,170,255,0.45);
+    background: linear-gradient(135deg, #00aaff, #106c8f);
+  }
+
+  .rov-camera-3d {
+    position: absolute;
+    right: 10px; top: 50%;
+    width: 24px; height: 24px;
+    transform: translateY(-50%) translateZ(42px);
+    border-radius: 50%;
+    border: 3px solid #0a0e17;
+    background: radial-gradient(circle at 42% 38%, #7dd3fc 0 16%, #08111f 18% 100%);
+    box-shadow: 0 0 16px rgba(0,170,255,0.34);
+  }
+
+  .rov-frame-3d {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 208px; height: 110px;
+    transform: translate(-50%, -50%) translateZ(14px);
+    border: 4px solid #00aaff;
+    border-radius: 10px;
+    opacity: 0.82;
+  }
+
+  .rov-frame-3d::before,
+  .rov-frame-3d::after {
+    content:"";
+    position:absolute;
+    top:-4px; bottom:-4px;
+    width:4px;
+    background:#00aaff;
+  }
+
+  .rov-frame-3d::before { left: 38px; }
+  .rov-frame-3d::after { right: 38px; }
+
+  .rov-thruster-3d {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    border: 5px solid #10b981;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(16,185,129,0.32) 0 24%, #05070c 26% 100%);
+    box-shadow: inset 0 0 10px rgba(16,185,129,0.38), 0 10px 18px rgba(0,0,0,0.28);
+    transform: translateZ(38px);
+  }
+
+  .rov-thruster-3d.t1 { left: 6px; top: 7px; }
+  .rov-thruster-3d.t2 { right: 6px; top: 7px; }
+  .rov-thruster-3d.t3 { left: 6px; bottom: 7px; }
+  .rov-thruster-3d.t4 { right: 6px; bottom: 7px; }
+  .rov-thruster-3d.t5 { left: 72px; bottom: -10px; transform: rotateX(68deg) translateZ(34px); }
+  .rov-thruster-3d.t6 { right: 72px; bottom: -10px; transform: rotateX(68deg) translateZ(34px); }
+
+
+  .rov-gripper-3d {
+    position: absolute;
+    right: -2px;
+    top: 82px;
+    width: 70px;
+    height: 42px;
+    transform: translateZ(36px);
+    transform-style: preserve-3d;
+  }
+
+  .gripper-mount {
+    position: absolute;
+    left: 3px;
+    top: 8px;
+    width: 24px;
+    height: 18px;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 170, 255, 0.45);
+    background: linear-gradient(135deg, #162033, #070b12);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 14px rgba(0,0,0,0.24);
+  }
+
+  body.light-theme .gripper-mount {
+    background: linear-gradient(135deg, #f8fafc, #b9c9dd);
+  }
+
+  .gripper-bar {
+    position: absolute;
+    left: 24px;
+    top: 16px;
+    width: 24px;
+    height: 5px;
+    border-radius: 999px;
+    background: #00aaff;
+    box-shadow: 0 0 8px rgba(0,170,255,0.35);
+  }
+
+  .gripper-arm {
+    position: absolute;
+    left: 43px;
+    width: 28px;
+    height: 5px;
+    border-radius: 999px;
+    background: #10b981;
+    transform-origin: left center;
+    box-shadow: 0 0 8px rgba(16,185,129,0.36);
+  }
+
+  .gripper-arm.upper { top: 10px; transform: rotateZ(-28deg); }
+  .gripper-arm.lower { top: 24px; transform: rotateZ(28deg); }
+
+  .gripper-claw {
+    position: absolute;
+    right: -3px;
+    width: 18px;
+    height: 5px;
+    border-radius: 999px;
+    background: #f59e0b;
+    transform-origin: left center;
+    box-shadow: 0 0 8px rgba(245,158,11,0.36);
+  }
+
+  .gripper-claw.upper { top: 2px; transform: rotateZ(38deg); }
+  .gripper-claw.lower { top: 33px; transform: rotateZ(-38deg); }
+
+  .rov-axis-label {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--blue);
+    opacity: 0.78;
+  }
+
+  .axis-indicator {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    width: 104px;
+    height: 104px;
+    border: 1px solid rgba(100, 116, 139, 0.28);
+    border-radius: 8px;
+    background: rgba(3, 7, 18, 0.34);
+    pointer-events: none;
+  }
+
+  body.light-theme .axis-indicator {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(148, 163, 184, 0.55);
+  }
+
+  .axis-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .axis-svg line {
+    stroke-linecap: round;
+    stroke-width: 4;
+    filter: drop-shadow(0 0 4px currentColor);
+  }
+
+  .axis-svg text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 800;
+    dominant-baseline: middle;
+    text-anchor: middle;
+    paint-order: stroke;
+    stroke: rgba(3, 7, 18, 0.72);
+    stroke-width: 3px;
+  }
+
+  body.light-theme .axis-svg text {
+    stroke: rgba(255, 255, 255, 0.9);
+  }
+
+  #axis-x-line, #axis-x-label { color: #f43f5e; stroke: #f43f5e; fill: #f43f5e; }
+  #axis-y-line, #axis-y-label { color: #10b981; stroke: #10b981; fill: #10b981; }
+  #axis-z-line, #axis-z-label { color: #00aaff; stroke: #00aaff; fill: #00aaff; }
+
+  .axis-origin-svg {
+    fill: var(--text-main);
+    stroke: var(--panel);
+    stroke-width: 1.5;
+  }
+
+  .imu-overlay {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  .imu-overlay span {
+    color: var(--text-main);
+  }
+
+  
+</style>
+</head>
+<body>
+
+<div id="top-bar">
+  <div class="team-identity">
+    <div class="team-logo">
+      <img src="./SAGARA.jpeg" class="team-logo-img" alt="Team SAGARA Logo">
+    </div>
+    <div class="team-info">
+      <div class="team-name">TEAM SAGARA</div>
+      <div class="uni-name">INSTITUT TEKNOLOGI NASIONAL BANDUNG</div>
+    </div>
+  </div>
+  <!-- <div class="title-center">
+    <span>ROV GROUND CONTROL STATION</span>
+  </div> -->
+  <div>
+    <div id="clock">00:00:00</div>
+    <div id="date-display">LOADING...</div>
+  </div>
+</div>
+
+<div id="main-content">
+  <div class="row">
+    <div class="panel cam-panel">
+      <div class="panel-header">CAMERA 01 — FRONT VIEW <div class="dot"></div></div>
+      <div class="panel-body">
+        <div class="cam-feed-bg pool-1"><div class="cam-reticle"><div class="cam-crosshair"></div><div class="cam-crosshair-v"></div></div></div>
+        <div class="cam-timestamp" id="cam1-ts">00:00:00.000</div>
+        <div class="cam-rec"><div class="cam-rec-dot"></div>REC</div>
+        <div class="cam-timeline">
+          <button class="cam-play-btn" type="button" onclick="toggleCameraReplay(1)" id="cam1-play">II</button>
+          <input class="cam-slider" id="cam1-slider" type="range" min="0" max="100" value="0" oninput="seekCameraReplay(1, this.value)">
+          <div class="cam-timecode" id="cam1-timecode">00:00 / 00:20</div>
+        </div>
+        <div class="cam-label-overlay">KOLAM 1 — LIVE</div>
+      </div>
+    </div>
+
+    <div class="panel cam-panel">
+      <div class="panel-header">CAMERA 02 — BOTTOM / SIDE VIEW <div class="dot"></div></div>
+      <div class="panel-body">
+        <div class="cam-feed-bg pool-2"><div class="cam-reticle"><div class="cam-crosshair"></div><div class="cam-crosshair-v"></div></div></div>
+        <div class="cam-timestamp" id="cam2-ts">00:00:00.000</div>
+        <div class="cam-rec"><div class="cam-rec-dot"></div>REC</div>
+        <div class="cam-timeline">
+          <button class="cam-play-btn" type="button" onclick="toggleCameraReplay(2)" id="cam2-play">II</button>
+          <input class="cam-slider" id="cam2-slider" type="range" min="0" max="100" value="0" oninput="seekCameraReplay(2, this.value)">
+          <div class="cam-timecode" id="cam2-timecode">00:00 / 00:20</div>
+        </div>
+        <div class="cam-label-overlay">KOLAM 2 — LIVE</div>
+      </div>
+    </div>
+
+    <div class="panel qr-panel">
+      <div class="panel-header">QR CODE DETECTOR <div class="dot"></div></div>
+      <div class="panel-body">
+        <div style="text-align:center">
+          <div style="font-size:10px; color:var(--text-muted); margin-bottom:2px">DETECTED SIDE</div>
+          <div class="qr-side-label" id="qr-side">A</div>
+        </div>
+        <div class="qr-valid-badge valid" id="qr-badge">VALID</div>
+        <div class="qr-anim-box"><div class="qr-inner-grid" id="qr-grid"></div></div>
+        <div class="qr-info-row">
+          <div>SCAN: <span id="qr-count">0047</span></div>
+          <div>CONF: <span id="qr-conf">98.7%</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="panel alt-panel">
+      <div class="panel-header">ALTITUDE — DEPTH SENSOR <div class="dot"></div></div>
+      <div class="panel-body">
+        <div class="alt-gauge-wrap">
+          <div class="alt-gauge-track"><div class="alt-gauge-fill" id="alt-gauge-fill"></div></div>
+          <div style="font-size:9px; color:var(--text-muted); font-family:'JetBrains Mono'">0.0m</div>
+        </div>
+        <div class="alt-gauge-labels">
+          <span>5.0</span><span>4.0</span><span>3.0</span><span>2.0</span><span>1.0</span><span>0.0</span>
+        </div>
+        <div class="alt-readout">
+          <div class="alt-label">ALTITUDE</div>
+          <div class="alt-value" id="alt-value">2.45</div>
+          <div class="alt-unit">METERS</div>
+          <div class="alt-danger" id="alt-danger">⚠ DANGER ZONE</div>
+          <div style="margin-top:4px; font-size:10px; color:var(--text-muted);">
+            MIN <span style="color:var(--text-main)" id="alt-min">0.20</span> | MAX <span style="color:var(--text-main)" id="alt-max">3.50</span>
+          </div>
+          <div style="font-size:10px; color:var(--text-muted); margin-top:2px">
+            RATE <span style="color:var(--amber); font-family:'JetBrains Mono'" id="alt-rate">+0.00</span> m/s
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel traj-panel">
+      <div class="panel-header">TRAJECTORY MAP — TOP-DOWN VIEW <div class="dot"></div></div>
+      <div class="panel-body">
+        <canvas id="traj-canvas"></canvas>
+      </div>
+      <div class="traj-panel-footer">
+        <button class="action-btn" id="btn-replay" onclick="replayTrajectory()">Replay Path</button>
+        <button class="action-btn" id="btn-clear" onclick="clearPath()">Clear</button>
+      </div>
+    </div>
+
+    <div class="panel rov-panel">
+      <div class="panel-header">ROV SCHEMATIC — DESIGN VIEW <div class="dot"></div></div>
+      <div class="panel-body">
+        <div id="rov-3d">
+          <div class="rov-scene">
+            <div class="rov-grid-plane"></div>
+            <div class="rov-shadow"></div>
+            <div class="rov-model" id="rov-model">
+              <div class="rov-frame-3d"></div>
+              <div class="rov-body-3d"></div>
+              <div class="rov-nose-3d"></div>
+              <div class="rov-camera-3d"></div>
+              <div class="rov-thruster-3d t1"></div>
+              <div class="rov-thruster-3d t2"></div>
+              <div class="rov-thruster-3d t3"></div>
+              <div class="rov-thruster-3d t4"></div>
+              <div class="rov-thruster-3d t5"></div>
+              <div class="rov-thruster-3d t6"></div>
+              <div class="rov-gripper-3d" aria-label="Front lower gripper">
+                <div class="gripper-mount"></div>
+                <div class="gripper-bar"></div>
+                <div class="gripper-arm upper"></div>
+                <div class="gripper-arm lower"></div>
+                <div class="gripper-claw upper"></div>
+                <div class="gripper-claw lower"></div>
+              </div>
+            </div>
+            <div class="axis-indicator" aria-label="ROV orientation axis indicator">
+              <svg class="axis-svg" viewBox="0 0 104 104" role="img">
+                <line id="axis-x-line" x1="52" y1="52" x2="86" y2="52"></line>
+                <line id="axis-y-line" x1="52" y1="52" x2="52" y2="18"></line>
+                <line id="axis-z-line" x1="52" y1="52" x2="28" y2="28"></line>
+                <circle class="axis-origin-svg" cx="52" cy="52" r="4"></circle>
+                <text id="axis-x-label" x="94" y="52">X</text>
+                <text id="axis-y-label" x="52" y="10">Y</text>
+                <text id="axis-z-label" x="20" y="20">Z</text>
+              </svg>
+            </div>
+            <div class="rov-axis-label">CSS 3D IMU LINK</div>
+          </div>
+        </div>
+        <div class="imu-overlay">
+          <div>ROLL <span id="imu-roll">+0.0°</span></div>
+          <div>PITCH <span id="imu-pitch">+0.0°</span></div>
+          <div>YAW <span id="imu-yaw">000.0°</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="footer">
+  <div class="footer-item">
+    <span class="footer-label">MODE</span>
+    <button class="mode-toggle" id="mode-toggle" type="button" onclick="toggleMode()" aria-pressed="false">
+      <span class="mode-switch" aria-hidden="true"></span>
+      <span class="mode-text" id="mode-label">MANUAL</span>
+    </button>
+  </div>
+
+  <div class="footer-divider"></div>
+
+  <div class="footer-item">
+    <button class="action-btn emergency-btn" id="btn-emergency" type="button" onclick="toggleEmergency()">Emergency</button>
+  </div>
+
+  <div class="footer-divider"></div>
+
+  <div class="footer-item">
+    <span class="footer-label">LINK</span>
+    <div class="conn-dot connected" id="conn-dot"></div>
+    <span id="conn-label" style="font-weight: 500; color: var(--green)">CONNECTED</span>
+  </div>
+
+  <div class="footer-divider"></div>
+
+  <div class="footer-item">
+    <span class="footer-label">SENSORS</span>
+    <div class="sensor-badge sensor-ok" id="s-depth">DEPTH OK</div>
+    <div class="sensor-badge sensor-ok" id="s-imu">IMU OK</div>
+    <div class="sensor-badge sensor-ok" id="s-cam">CAM OK</div>
+  </div>
+
+  <div class="footer-divider"></div>
+
+  <div class="footer-item">
+    <span class="footer-label">LOG</span>
+    <div class="rec-indicator">
+      <div class="rec-dot inactive" id="rec-dot"></div>
+      <span id="rec-label" style="color: var(--text-muted)">STANDBY</span>
+    </div>
+    <button class="action-btn" id="btn-log" onclick="toggleLogging()">Start Log</button>
+  </div>
+
+  <div class="footer-divider"></div>
+
+  <div class="footer-item" style="margin-left:auto">
+    <button class="action-btn theme-toggle" id="btn-theme" onclick="toggleTheme()">Light</button>
+    <button class="action-btn" onclick="takeScreenshot()">Screenshot</button>
+    <button class="action-btn" id="btn-csv" style="display:none; margin-left:4px" onclick="downloadCSV()">Download CSV</button>
+  </div>
+
+  <div class="footer-item" style="font-size:11px; color:var(--text-muted); flex-direction:column; align-items:flex-end">
+    <span style="margin-top:2px">DEPTH: <span style="color:var(--blue); font-family:'JetBrains Mono'" id="footer-depth">2.45</span>m | TEMP: <span style="color:var(--amber); font-family:'JetBrains Mono'">24.7°C</span></span>
+  </div>
+</div>
+
+<div class="result-modal" id="result-modal" aria-hidden="true">
+  <div class="result-dialog">
+    <div class="result-header">
+      <div class="result-title" id="result-title">RESULT</div>
+      <button class="result-close" type="button" onclick="closeResultModal()">×</button>
+    </div>
+    <div class="result-body" id="result-body"></div>
+  </div>
+</div>
+
+<script>
+// ── DATA & SIMULATION ENGINE CORRES ──
+function updateClock() {
+  const now = new Date();
+  const days = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+  const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent = `${h}:${m}:${s}`;
+  document.getElementById('date-display').textContent =
+    `${days[now.getDay()]}  ${String(now.getDate()).padStart(2,'0')} ${months[now.getMonth()]} ${now.getFullYear()}`;
+
+  const ms = String(now.getMilliseconds()).padStart(3,'0');
+  const ts = `${h}:${m}:${s}.${ms}`;
+  document.getElementById('cam1-ts').textContent = ts;
+  document.getElementById('cam2-ts').textContent = ts;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+(function initQrGrid() {
+  const grid = document.getElementById('qr-grid');
+  const pattern = [1,1,0,1,1, 1,0,0,0,1, 0,1,1,0,0, 1,0,0,1,1, 1,1,0,1,0];
+  pattern.forEach(v => {
+    const cell = document.createElement('div');
+    if (v) cell.className = 'qr-cell';
+    grid.appendChild(cell);
+  });
+})();
+
+function initPanelFullViewControls() {
+  document.querySelectorAll('.panel').forEach((panel) => {
+    const header = panel.querySelector('.panel-header');
+    if (!header || header.querySelector('.panel-expand-btn')) return;
+
+    const title = document.createElement('span');
+    title.className = 'panel-title';
+    while (header.firstChild && !header.firstChild.classList) title.appendChild(header.firstChild);
+
+    const actions = document.createElement('span');
+    actions.className = 'panel-actions';
+
+    const dot = header.querySelector('.dot');
+    if (dot) actions.appendChild(dot);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'panel-expand-btn';
+    btn.setAttribute('aria-label', 'Toggle full view');
+    btn.title = 'Toggle full view';
+    btn.textContent = '□';
+    btn.addEventListener('click', () => togglePanelFullView(panel, btn));
+    actions.appendChild(btn);
+
+    header.textContent = '';
+    header.appendChild(title);
+    header.appendChild(actions);
+  });
+}
+
+function togglePanelFullView(panel, btn) {
+  const activePanel = document.querySelector('.panel.full-view');
+  if (activePanel && activePanel !== panel) {
+    activePanel.classList.remove('full-view');
+    const activeBtn = activePanel.querySelector('.panel-expand-btn');
+    if (activeBtn) activeBtn.textContent = '□';
+  }
+
+  const isFull = panel.classList.toggle('full-view');
+  document.body.classList.toggle('full-view-active', isFull);
+  btn.textContent = isFull ? '×' : '□';
+
+  setTimeout(() => {
+    resizeCanvas();
+    window.dispatchEvent(new Event('rov-layout-change'));
+  }, 320);
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  const panel = document.querySelector('.panel.full-view');
+  if (!panel) return;
+  panel.classList.remove('full-view');
+  document.body.classList.remove('full-view-active');
+  const btn = panel.querySelector('.panel-expand-btn');
+  if (btn) btn.textContent = '□';
+  resizeCanvas();
+  window.dispatchEvent(new Event('rov-layout-change'));
+});
+
+initPanelFullViewControls();
+
+let simTime = 0;
+let altitude = 2.45;
+let altPrev = 2.45;
+let rovX = 0, rovY = 0;
+let imuRoll = 0, imuPitch = 0, imuYaw = 0;
+window.rovTelemetry = { imu: { roll: 0, pitch: 0, yaw: 0 } };
+let mode = 'MANUAL';
+let currentTheme = 'dark';
+let emergencyActive = false;
+let imuStableUntil = 0;
+let imuManeuverUntil = 0;
+let imuCycleTarget = { roll: 0, pitch: 0, yawOffset: 0 };
+let connected = true;
+let logging = false;
+let logData = [];
+let qrScanCount = 47;
+let replayActive = false;
+let replayIndex = 0;
+let cameraReplay = {
+  1: { duration: 20, time: 0, playing: true },
+  2: { duration: 20, time: 7, playing: true }
+};
+
+const qrCycle = ['A','B','C','D','INVALID'];
+let qrIdx = 0;
+let nextQrSwitch = 5000;
+let qrTimer = 0;
+let nextConnFlicker = 30000;
+let connTimer = 0;
+
+const trajPath = [
+  {x:0.08,y:0.85}, {x:0.15,y:0.75}, {x:0.25,y:0.60},
+  {x:0.30,y:0.45}, {x:0.40,y:0.35}, {x:0.50,y:0.28},
+  {x:0.60,y:0.30}, {x:0.68,y:0.42}, {x:0.72,y:0.55},
+  {x:0.78,y:0.65}, {x:0.85,y:0.55}, {x:0.90,y:0.40},
+  {x:0.88,y:0.20}, {x:0.92,y:0.12}
+];
+let pathProgress = 0;
+let recordedPath = [];
+
+let audioCtx = null;
+let alarmActive = false;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playBeep() {
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(440, ctx.currentTime + 0.1);
+    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.3);
+  } catch(e) {}
+}
+
+const canvas = document.getElementById('traj-canvas');
+const ctx2d = canvas.getContext('2d');
+let W, H;
+
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  // Mengikuti ukuran pembungkus panel secara dinamis, bukan mengunci nilai statis
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+  W = canvas.width;
+  H = canvas.height;
+}
+
+function mapToCanvas(nx, ny) {
+  const pad = 20;
+  return { x: pad + nx * (W - pad*2), y: pad + ny * (H - pad*2) };
+}
+
+function drawTrajectoryMap() {
+  if (!W || !H) return;
+  const isLight = document.body.classList.contains('light-theme');
+  const mapBg = isLight ? '#f8fafc' : '#0b0e17';
+  const gridColor = isLight ? 'rgba(148,163,184,0.42)' : 'rgba(30,37,56,0.5)';
+  const labelColor = isLight ? '#475569' : '#64748b';
+  ctx2d.clearRect(0, 0, W, H);
+  ctx2d.fillStyle = mapBg;
+  ctx2d.fillRect(0, 0, W, H);
+
+  ctx2d.strokeStyle = gridColor;
+  ctx2d.lineWidth = 1;
+  const gridStep = 30;
+  for (let x = 0; x < W; x += gridStep) { ctx2d.beginPath(); ctx2d.moveTo(x, 0); ctx2d.lineTo(x, H); ctx2d.stroke(); }
+  for (let y = 0; y < H; y += gridStep) { ctx2d.beginPath(); ctx2d.moveTo(0, y); ctx2d.lineTo(W, y); ctx2d.stroke(); }
+
+  const start = mapToCanvas(trajPath[0].x, trajPath[0].y);
+  ctx2d.fillStyle = '#10b981';
+  ctx2d.beginPath(); ctx2d.arc(start.x, start.y, 5, 0, Math.PI*2); ctx2d.fill();
+
+  const end = mapToCanvas(trajPath[trajPath.length-1].x, trajPath[trajPath.length-1].y);
+  ctx2d.fillStyle = '#f43f5e';
+  ctx2d.beginPath(); ctx2d.arc(end.x, end.y, 5, 0, Math.PI*2); ctx2d.fill();
+
+  if (recordedPath.length > 1) {
+    ctx2d.strokeStyle = '#f59e0b';
+    ctx2d.lineWidth = 2;
+    ctx2d.beginPath();
+    const p0 = mapToCanvas(recordedPath[0].x, recordedPath[0].y);
+    ctx2d.moveTo(p0.x, p0.y);
+    for (let i = 1; i < recordedPath.length; i++) {
+      const p = mapToCanvas(recordedPath[i].x, recordedPath[i].y);
+      ctx2d.lineTo(p.x, p.y);
+    }
+    ctx2d.stroke();
+  }
+
+  const rov = mapToCanvas(rovX, rovY);
+  const angle = (imuYaw - 90) * Math.PI / 180;
+
+  ctx2d.save();
+  ctx2d.translate(rov.x, rov.y);
+  ctx2d.rotate(angle);
+  ctx2d.fillStyle = '#00aaff';
+  ctx2d.beginPath();
+  ctx2d.moveTo(6, 0); ctx2d.lineTo(-4, 4); ctx2d.lineTo(-1, 0); ctx2d.lineTo(-4, -4);
+  ctx2d.closePath(); ctx2d.fill();
+  ctx2d.restore();
+
+  ctx2d.fillStyle = labelColor;
+  ctx2d.font = '9px monospace';
+  ctx2d.textAlign = 'left';
+  ctx2d.fillText(`X:${(rovX*10).toFixed(1)} Y:${(rovY*10).toFixed(1)}`, rov.x + 10, rov.y - 4);
+}
+
+function updateAltitude() {
+  altPrev = altitude;
+  altitude = 0.2 + (3.3 / 2) * (1 + Math.sin((simTime / 10000) * Math.PI * 2));
+  const pct = altitude / 5.0;
+
+  const fill = document.getElementById('alt-gauge-fill');
+  if (fill) {
+    fill.style.height = (pct * 100) + '%';
+    fill.style.background = (altitude < 0.3) ? 'var(--red)' : (altitude < 1.5) ? 'var(--amber)' : 'var(--green)';
+  }
+
+  const valEl = document.getElementById('alt-value');
+  if (valEl) {
+    valEl.textContent = altitude.toFixed(2);
+    valEl.style.color = (altitude < 0.3) ? 'var(--red)' : (altitude < 1.5) ? 'var(--amber)' : 'var(--green)';
+  }
+
+  const dangerEl = document.getElementById('alt-danger');
+  if (dangerEl) {
+    if (altitude < 0.3) {
+      dangerEl.style.opacity = '1';
+      if (!alarmActive) {
+        alarmActive = true;
+        playBeep();
+        setTimeout(() => { alarmActive = false; }, 1500);
+      }
+    } else {
+      dangerEl.style.opacity = '0';
+      alarmActive = false;
+    }
+  }
+
+  const rate = ((altitude - altPrev) / (16/1000)).toFixed(2);
+  const rateEl = document.getElementById('alt-rate');
+  if (rateEl) rateEl.textContent = (parseFloat(rate) >= 0 ? '+' : '') + parseFloat(rate).toFixed(2);
+  
+  const fDepth = document.getElementById('footer-depth');
+  if (fDepth) fDepth.textContent = altitude.toFixed(2);
+}
+
+function updateQr(dt) {
+  qrTimer += dt;
+  if (qrTimer >= nextQrSwitch) {
+    qrTimer = 0;
+    qrIdx = (qrIdx + 1) % qrCycle.length;
+    const side = qrCycle[qrIdx];
+    const sideEl = document.getElementById('qr-side');
+    const badge = document.getElementById('qr-badge');
+    const isValid = side !== 'INVALID';
+    if(sideEl && badge) {
+      sideEl.textContent = side;
+      sideEl.style.color = isValid ? 'var(--green)' : 'var(--red)';
+      badge.textContent = isValid ? 'VALID' : 'INVALID';
+      badge.className = 'qr-valid-badge ' + (isValid ? 'valid' : 'invalid');
+    }
+    qrScanCount++;
+    const qCount = document.getElementById('qr-count');
+    const qConf = document.getElementById('qr-conf');
+    if (qCount) qCount.textContent = String(qrScanCount).padStart(4,'0');
+    if (qConf) qConf.textContent = isValid ? (95 + Math.random()*4).toFixed(1) + '%' : '--.--%';
+  }
+}
+
+function updateConnection(dt) {
+  connTimer += dt;
+  if (connTimer >= nextConnFlicker) {
+    connTimer = 0;
+    nextConnFlicker = 28000 + Math.random() * 4000;
+    setConnState(false);
+    setTimeout(() => setConnState(true), 2000);
+  }
+}
+
+function setConnState(isConnected) {
+  connected = isConnected;
+  const dot = document.getElementById('conn-dot');
+  const label = document.getElementById('conn-label');
+  const s1 = document.getElementById('s-depth');
+  const s2 = document.getElementById('s-imu');
+  const s3 = document.getElementById('s-cam');
+  if (!dot || !label) return;
+  if (isConnected) {
+    dot.className = 'conn-dot connected'; label.textContent = 'CONNECTED'; label.style.color = 'var(--green)';
+    if(s1){ s1.className = 'sensor-badge sensor-ok'; s1.textContent = 'DEPTH OK'; }
+    if(s2){ s2.className = 'sensor-badge sensor-ok'; s2.textContent = 'IMU OK'; }
+    if(s3){ s3.className = 'sensor-badge sensor-ok'; s3.textContent = 'CAM OK'; }
+  } else {
+    dot.className = 'conn-dot disconnected'; label.textContent = 'DISCONNECTED'; label.style.color = 'var(--red)';
+    if(s1){ s1.className = 'sensor-badge sensor-err'; s1.textContent = 'DEPTH ERR'; }
+    if(s2){ s2.className = 'sensor-badge sensor-err'; s2.textContent = 'IMU ERR'; }
+    if(s3){ s3.className = 'sensor-badge sensor-err'; s3.textContent = 'CAM ERR'; }
+  }
+}
+
+function signedDeg(value) {
+  return (value >= 0 ? "+" : "") + value.toFixed(1) + "°";
+}
+
+function rotateVector3(vector, yawDeg, pitchDeg, rollDeg) {
+  const yaw = yawDeg * Math.PI / 180;
+  const pitch = pitchDeg * Math.PI / 180;
+  const roll = rollDeg * Math.PI / 180;
+
+  let { x, y, z } = vector;
+
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  [y, z] = [y * cr - z * sr, y * sr + z * cr];
+
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  [x, z] = [x * cp + z * sp, -x * sp + z * cp];
+
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  [x, y] = [x * cy - y * sy, x * sy + y * cy];
+
+  return { x, y, z };
+}
+
+function updateAxisIndicator(yawDeg, pitchDeg, rollDeg) {
+  const origin = { x: 52, y: 52 };
+  const axisLength = 34;
+  const axes = [
+    { key: 'x', vector: { x: 1, y: 0, z: 0 } },
+    { key: 'y', vector: { x: 0, y: -1, z: 0 } },
+    { key: 'z', vector: { x: 0, y: 0, z: 1 } }
+  ];
+
+  axes.forEach((axis) => {
+    const v = rotateVector3(axis.vector, yawDeg, pitchDeg, rollDeg);
+    const depthScale = 0.78 + Math.max(-0.22, Math.min(0.22, v.z * 0.18));
+    const end = {
+      x: origin.x + v.x * axisLength * depthScale,
+      y: origin.y + v.y * axisLength * depthScale
+    };
+    const label = {
+      x: origin.x + v.x * (axisLength + 10) * depthScale,
+      y: origin.y + v.y * (axisLength + 10) * depthScale
+    };
+
+    const line = document.getElementById(`axis-${axis.key}-line`);
+    const text = document.getElementById(`axis-${axis.key}-label`);
+    if (line) {
+      line.setAttribute('x1', origin.x);
+      line.setAttribute('y1', origin.y);
+      line.setAttribute('x2', end.x.toFixed(1));
+      line.setAttribute('y2', end.y.toFixed(1));
+      line.style.opacity = String(0.72 + Math.max(0, v.z) * 0.28);
+      line.style.strokeWidth = String(3.4 + Math.max(0, v.z) * 1.2);
+    }
+    if (text) {
+      text.setAttribute('x', label.x.toFixed(1));
+      text.setAttribute('y', label.y.toFixed(1));
+      text.style.opacity = String(0.78 + Math.max(0, v.z) * 0.22);
+    }
+  });
+}
+
+function shortestAngleDelta(from, to) {
+  return ((to - from + 540) % 360) - 180;
+}
+
+function updateImu() {
+  const last = recordedPath[recordedPath.length - 1];
+  const prev = recordedPath[Math.max(0, recordedPath.length - 3)];
+  const pathYaw = last && prev ? Math.atan2(last.x - prev.x, prev.y - last.y) * 180 / Math.PI : imuYaw;
+
+  if (simTime >= imuStableUntil && simTime >= imuManeuverUntil) {
+    imuStableUntil = simTime + 6200 + Math.random() * 2200;
+    imuManeuverUntil = imuStableUntil + 1400 + Math.random() * 900;
+    imuCycleTarget = {
+      roll: (Math.random() - 0.5) * 18,
+      pitch: (Math.random() - 0.5) * 12,
+      yawOffset: (Math.random() - 0.5) * 18
+    };
+  }
+
+  const isStable = simTime < imuStableUntil;
+  const targetYaw = (pathYaw + (isStable ? 0 : imuCycleTarget.yawOffset) + 360) % 360;
+  const yawRate = isStable ? 0.018 : 0.045;
+  imuYaw = (imuYaw + shortestAngleDelta(imuYaw, targetYaw) * yawRate + 360) % 360;
+
+  const targetRoll = isStable ? Math.sin(simTime / 1500) * 0.9 : imuCycleTarget.roll + Math.sin(simTime / 520) * 3;
+  const targetPitch = isStable ? Math.cos(simTime / 1700) * 0.7 : imuCycleTarget.pitch + (altitude - altPrev) * 22;
+  const attitudeRate = isStable ? 0.055 : 0.075;
+  imuRoll += (targetRoll - imuRoll) * attitudeRate;
+  imuPitch += (targetPitch - imuPitch) * attitudeRate;
+
+  const rollEl = document.getElementById('imu-roll');
+  const pitchEl = document.getElementById('imu-pitch');
+  const yawEl = document.getElementById('imu-yaw');
+  if (rollEl) rollEl.textContent = signedDeg(imuRoll);
+  if (pitchEl) pitchEl.textContent = signedDeg(imuPitch);
+  if (yawEl) yawEl.textContent = imuYaw.toFixed(1).padStart(5, "0") + "°";
+
+  const displayYaw = imuYaw - 90; // Model CSS menghadap kanan secara default; IMU 0° = North/atas.
+  const attitudeTransform = `rotateZ(${displayYaw.toFixed(2)}deg) rotateX(${imuPitch.toFixed(2)}deg) rotateY(${(-imuRoll).toFixed(2)}deg)`;
+
+  const model = document.getElementById('rov-model');
+  if (model) {
+    model.style.transform = `translate(-50%, -50%) ${attitudeTransform}`;
+  }
+
+  updateAxisIndicator(displayYaw, imuPitch, imuRoll);
+
+  window.rovTelemetry.imu = { roll: imuRoll, pitch: imuPitch, yaw: imuYaw };
+}
+
+function updateROVPosition(dt) {
+  if (replayActive) return;
+  pathProgress = (pathProgress + dt / 1000 * 0.08) % (trajPath.length - 1);
+  const i = Math.floor(pathProgress);
+  const t = pathProgress - i;
+  const a = trajPath[Math.min(i, trajPath.length-1)];
+  const b = trajPath[Math.min(i+1, trajPath.length-1)];
+  rovX = a.x + (b.x - a.x) * t;
+  rovY = a.y + (b.y - a.y) * t;
+
+  if (recordedPath.length === 0 ||
+      Math.abs(rovX - recordedPath[recordedPath.length-1].x) > 0.005 ||
+      Math.abs(rovY - recordedPath[recordedPath.length-1].y) > 0.005) {
+    recordedPath.push({x: rovX, y: rovY});
+    if (recordedPath.length > 500) recordedPath.shift();
+  }
+}
+
+function formatVideoTime(seconds) {
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+function updateCameraReplay(dt) {
+  [1, 2].forEach((id) => {
+    const state = cameraReplay[id];
+    if (state.playing) state.time = (state.time + dt / 1000) % state.duration;
+    const slider = document.getElementById(`cam${id}-slider`);
+    const timecode = document.getElementById(`cam${id}-timecode`);
+    const play = document.getElementById(`cam${id}-play`);
+    if (slider) slider.value = String((state.time / state.duration) * 100);
+    if (timecode) timecode.textContent = `${formatVideoTime(state.time)} / ${formatVideoTime(state.duration)}`;
+    if (play) play.textContent = state.playing ? 'II' : '▶';
+  });
+}
+
+function toggleCameraReplay(id) {
+  const state = cameraReplay[id];
+  if (!state) return;
+  state.playing = !state.playing;
+  updateCameraReplay(0);
+}
+
+function seekCameraReplay(id, value) {
+  const state = cameraReplay[id];
+  if (!state) return;
+  state.time = (Number(value) / 100) * state.duration;
+  state.playing = false;
+  updateCameraReplay(0);
+}
+
+function openResultModal(title, html) {
+  const modal = document.getElementById('result-modal');
+  const titleEl = document.getElementById('result-title');
+  const body = document.getElementById('result-body');
+  if (!modal || !titleEl || !body) return;
+  titleEl.textContent = title;
+  body.innerHTML = html;
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+}
+
+function closeResultModal() {
+  const modal = document.getElementById('result-modal');
+  if (!modal) return;
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+}
+
+function buildTelemetryCsv() {
+  const headers = "timestamp,altitude_m,pos_x_m,pos_y_m,imu_roll_deg,imu_pitch_deg,imu_yaw_deg,qr_side,connected\n";
+  const rows = logData.map(r => `${r.timestamp},${r.altitude},${r.posX},${r.posY},${r.roll},${r.pitch},${r.yaw},${r.qrSide},${r.connected}`).join("\n");
+  return headers + rows;
+}
+
+function showLogPopup() {
+  if (logData.length === 0) return;
+  const latest = logData[logData.length - 1];
+  const first = logData[0];
+  const preview = logData.slice(-8).reverse().map((r) => `
+    <tr><td>${new Date(r.timestamp).toLocaleTimeString()}</td><td>${r.altitude}</td><td>${r.roll}</td><td>${r.pitch}</td><td>${r.yaw}</td><td>${r.qrSide}</td></tr>`).join('');
+  openResultModal('Automatic Data Log', `
+    <div class="result-summary">
+      <div class="result-stat"><label>SAMPLES</label><span>${logData.length}</span></div>
+      <div class="result-stat"><label>DURATION</label><span>${Math.max(0, Math.round((Date.parse(latest.timestamp) - Date.parse(first.timestamp)) / 1000))}s</span></div>
+      <div class="result-stat"><label>DEPTH</label><span>${latest.altitude}m</span></div>
+      <div class="result-stat"><label>YAW</label><span>${latest.yaw}°</span></div>
+    </div>
+    <table class="result-table"><thead><tr><th>TIME</th><th>ALT</th><th>ROLL</th><th>PITCH</th><th>YAW</th><th>QR</th></tr></thead><tbody>${preview}</tbody></table>`);
+}
+
+function logTelemetry() {
+  if (!logging) return;
+  logData.push({
+    timestamp: new Date().toISOString(), altitude: altitude.toFixed(3),
+    posX: (rovX * 10).toFixed(3), posY: (rovY * 10).toFixed(3),
+    roll: imuRoll.toFixed(2), pitch: imuPitch.toFixed(2), yaw: imuYaw.toFixed(2),
+    qrSide: qrCycle[qrIdx], connected: connected ? 1 : 0
+  });
+}
+
+let lastTime = performance.now();
+let logInterval = 0;
+
+function mainLoop(now) {
+  const dt = now - lastTime;
+  lastTime = now;
+  simTime += dt;
+
+  updateAltitude();
+  updateQr(dt);
+  updateConnection(dt);
+  updateROVPosition(dt);
+  updateImu();
+  updateCameraReplay(dt);
+
+  logInterval += dt;
+  if (logInterval >= 500) { logInterval = 0; logTelemetry(); }
+
+  drawTrajectoryMap();
+  requestAnimationFrame(mainLoop);
+}
+
+window.addEventListener('load', () => { resizeCanvas(); requestAnimationFrame(mainLoop); });
+window.addEventListener('resize', resizeCanvas);
+
+function replayTrajectory() {
+  if (replayActive || recordedPath.length < 2) return;
+  replayActive = true; replayIndex = 0;
+  const snapPath = [...recordedPath]; recordedPath = [];
+
+  const btn = document.getElementById('btn-replay');
+  btn.textContent = 'Replaying...'; btn.style.color = 'var(--amber)';
+
+  function step() {
+    if (replayIndex >= snapPath.length) {
+      replayActive = false; recordedPath = snapPath;
+      btn.textContent = 'Replay Path'; btn.style.color = '';
+      return;
+    }
+    const pt = snapPath[replayIndex]; rovX = pt.x; rovY = pt.y;
+    recordedPath.push(pt); replayIndex++;
+    setTimeout(step, 30);
+  }
+  step();
+}
+
+function clearPath() { recordedPath = []; pathProgress = 0; }
+
+function toggleMode() {
+  mode = mode === 'MANUAL' ? 'AUTONOMOUS' : 'MANUAL';
+  const toggle = document.getElementById('mode-toggle');
+  const label = document.getElementById('mode-label');
+  const isAuto = mode === 'AUTONOMOUS';
+  if (toggle) {
+    toggle.classList.toggle('auto', isAuto);
+    toggle.setAttribute('aria-pressed', String(isAuto));
+  }
+  if (label) label.textContent = mode;
+}
+
+function toggleEmergency() {
+  emergencyActive = !emergencyActive;
+  document.body.classList.toggle('emergency-active', emergencyActive);
+  const btn = document.getElementById('btn-emergency');
+  if (btn) {
+    btn.classList.toggle('active', emergencyActive);
+    btn.textContent = emergencyActive ? 'Emergency Active' : 'Emergency';
+  }
+  const recLabel = document.getElementById('rec-label');
+  if (recLabel && emergencyActive) {
+    recLabel.textContent = logging ? 'RECORDING' : 'EMERGENCY READY';
+    recLabel.style.color = 'var(--red)';
+  }
+}
+
+function toggleTheme() {
+  currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  document.body.classList.toggle('light-theme', currentTheme === 'light');
+  const btn = document.getElementById('btn-theme');
+  if (btn) btn.textContent = currentTheme === 'light' ? 'Dark' : 'Light';
+  drawTrajectoryMap();
+}
+
+function toggleLogging() {
+  logging = !logging;
+  const dot = document.getElementById('rec-dot');
+  const label = document.getElementById('rec-label');
+  const btn = document.getElementById('btn-log');
+  const csvBtn = document.getElementById('btn-csv');
+  if (logging) {
+    logData = [];
+    dot.className = 'rec-dot active'; label.textContent = 'RECORDING'; label.style.color = 'var(--red)';
+    btn.textContent = 'Stop Log'; btn.classList.add('active'); csvBtn.style.display = 'none';
+  } else {
+    dot.className = 'rec-dot inactive'; label.textContent = emergencyActive ? 'EMERGENCY READY' : 'STANDBY'; label.style.color = emergencyActive ? 'var(--red)' : 'var(--text-muted)';
+    btn.textContent = 'Start Log'; btn.classList.remove('active');
+    if (logData.length > 0) {
+      csvBtn.style.display = '';
+      showLogPopup();
+    }
+  }
+}
+
+function downloadCSV() {
+  if (logData.length === 0) return;
+  const blob = new Blob([buildTelemetryCsv()], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `rov_telemetry_${new Date().toISOString().replace(/[:.]/g,'-')}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+  showLogPopup();
+}
+
+function showScreenshotPopup(url, filename) {
+  openResultModal('Screenshot Result', `
+    <img class="result-preview-img" src="${url}" alt="Screenshot preview">
+    <div style="margin-top:10px; display:flex; justify-content:space-between; gap:10px; align-items:center; font-size:11px; color:var(--text-muted)">
+      <span>${filename}</span>
+      <button class="action-btn" onclick="downloadGeneratedFile('${url}', '${filename}')">Download</button>
+    </div>`);
+}
+
+function downloadGeneratedFile(url, filename) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+}
+
+function takeScreenshot() {
+  const ts = new Date().toISOString().replace(/[:.]/g, '-');
+  const filename = `rov_gcs_${ts}.png`;
+  if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+    navigator.mediaDevices.getDisplayMedia({ video: { mediaSource: 'screen' } })
+      .then(stream => {
+        const video = document.createElement('video');
+        video.srcObject = stream;
+        video.play().then(() => {
+          const cvs = document.createElement('canvas');
+          cvs.width = video.videoWidth; cvs.height = video.videoHeight;
+          cvs.getContext('2d').drawImage(video, 0, 0);
+          stream.getTracks().forEach(t => t.stop());
+          cvs.toBlob(blob => {
+            const url = URL.createObjectURL(blob);
+            showScreenshotPopup(url, filename);
+          }, 'image/png');
+        });
+      })
+      .catch(() => { flashBanner(`Screenshot capture aborted.`); });
+  } else {
+    openResultModal('Screenshot Result', `<div style="font-size:12px;color:var(--text-muted)">Screenshot API is not available. Filename template: <span style="color:var(--text-main);font-family:'JetBrains Mono'">${filename}</span></div>`);
+  }
+}
+
+function flashBanner(msg) {
+  let banner = document.getElementById('flash-banner');
+  if (!banner) {
+    banner = document.createElement('div'); banner.id = 'flash-banner';
+    banner.style.cssText = `
+      position:fixed;top:20px;left:50%;transform:translateX(-50%);
+      background:var(--panel);border:1px solid var(--border);color:var(--blue);
+      padding:10px 20px;border-radius:8px;font-size:12px;z-index:9999;transition:opacity 0.5s;
+    `;
+    document.body.appendChild(banner);
+  }
+  banner.textContent = msg; banner.style.opacity = '1';
+  setTimeout(() => { banner.style.opacity = '0'; }, 3000);
+}
+
+</script>
+
+<script>
+// ROV 3D model is CSS-driven so it works offline and follows updateImu().
+</script>
+
+</body>
+</html>
